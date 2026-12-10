@@ -8,24 +8,30 @@ LEVELS = ("UNKNOWN", "LOW", "MEDIUM", "HIGH", "CRITICAL")
 SOURCES = ("semgrep", "gitleaks", "dependencies", "image", "zap")
 
 
+def records(value):
+    if not isinstance(value, list) or any(not isinstance(item, dict) for item in value):
+        raise ValueError("Expected scanner records")
+    return value
+
+
 def normalize(source, document):
     if source == "gitleaks":
-        return [(item["RuleID"], "CRITICAL") for item in document]
+        return [(item["RuleID"], "CRITICAL") for item in records(document)]
     if source == "semgrep":
-        if document["errors"]:
+        if records(document["errors"]):
             raise ValueError("Semgrep reported analysis errors")
         levels = {"INFO": "LOW", "WARNING": "MEDIUM", "ERROR": "HIGH"}
-        return [(item["check_id"], levels[item["extra"]["severity"]]) for item in document["results"]]
+        return [(item["check_id"], levels[item["extra"]["severity"]]) for item in records(document["results"])]
     if source == "zap":
         levels = {"0": "LOW", "1": "LOW", "2": "MEDIUM", "3": "HIGH"}
-        if not document["site"]:
+        sites = records(document["site"])
+        if not sites:
             raise ValueError("ZAP report contains no observed site")
         return [(item["pluginid"], levels[item["riskcode"]])
-                for site in document["site"] for item in site["alerts"]]
-    if not isinstance(document["Results"], list):
-        raise ValueError("Invalid Trivy results")
+                for site in sites for item in records(site["alerts"])]
     return [(item["VulnerabilityID"], item["Severity"].upper())
-            for result in document["Results"] for item in result.get("Vulnerabilities") or []]
+            for result in records(document["Results"])
+            for item in records([] if result.get("Vulnerabilities") is None else result["Vulnerabilities"])]
 
 
 def evaluate(folder, limits):
@@ -38,7 +44,7 @@ def evaluate(folder, limits):
             if any(not isinstance(rule, str) or level not in LEVELS for rule, level in rows):
                 raise ValueError("Invalid finding")
             findings.extend({"source": source, "rule": rule, "severity": level} for rule, level in rows)
-        except (OSError, ValueError, TypeError, KeyError) as exc:
+        except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
             logging.warning("%s report rejected (%s)", source, type(exc).__name__)
             errors.append(source)
     counts = {level: sum(row["severity"] == level for row in findings) for level in LEVELS}

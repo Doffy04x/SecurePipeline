@@ -22,6 +22,7 @@ jobs:
         run: |
           python -m pip install -r requirements.txt httpx==0.28.1
           python -m unittest discover -s tests -v
+          python demo_gate.py
       - name: Build candidate and prepare artifacts
         run: |
           mkdir -p reports
@@ -47,7 +48,9 @@ jobs:
           kind create cluster --wait 120s
           kind load docker-image securepipeline:candidate
           kubectl apply -f k8s/local.yaml
+          kubectl -n securepipeline create configmap security-report --from-file=security.html=reports/security.html
           kubectl -n securepipeline rollout status deployment/dashboard --timeout=90s
           kubectl -n securepipeline port-forward service/dashboard 8080:8000 > /tmp/securepipeline-port.log 2>&1 &
           curl --retry 8 --retry-connrefused --fail http://127.0.0.1:8080/healthz
+          curl --fail http://127.0.0.1:8080/ | grep -q 'Deployment gate · PASS'
 

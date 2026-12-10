@@ -24,10 +24,18 @@ spec:
         runAsUser: 10001
         runAsGroup: 10001
         seccompProfile: {type: RuntimeDefault}
+      volumes:
+        - name: report
+          configMap:
+            name: security-report
       containers:
         - name: dashboard
           image: securepipeline:candidate
           imagePullPolicy: Never
+          volumeMounts:
+            - name: report
+              mountPath: /app/reports
+              readOnly: true
           ports:
             - name: http
               containerPort: 8000

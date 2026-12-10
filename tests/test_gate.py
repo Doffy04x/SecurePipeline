@@ -41,6 +41,10 @@ class GateTests(unittest.TestCase):
         self.write("semgrep", {"errors": [{"message": "failed"}], "results": []})
         self.assertFalse(evaluate(self.folder, self.limits)["passed"])
 
+    def test_empty_object_is_not_a_valid_clean_report(self):
+        self.write("gitleaks", {})
+        self.assertEqual(evaluate(self.folder, self.limits)["errors"], ["gitleaks"])
+
     def test_detected_secret_blocks_deployment_without_leaking_value(self):
         self.write("gitleaks", [{"RuleID": "fixture", "Secret": "sensitive value"}])
         result = evaluate(self.folder, self.limits)
