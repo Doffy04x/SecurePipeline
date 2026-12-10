@@ -33,7 +33,7 @@ trap 'docker rm -f "$container" >/dev/null 2>&1 || true; docker network rm "$net
 docker run --detach --network "$network" --network-alias dashboard --name "$container" \
   --read-only --cap-drop ALL --security-opt no-new-privileges securepipeline:candidate >/dev/null
 for attempt in {1..15}; do
-  if docker exec "$container" python -c "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/healthz', timeout=2).close()"; then
+  if docker exec "$container" /usr/bin/python3 -c "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/healthz', timeout=2).close()"; then
     break
   fi
   if [[ "$attempt" == 15 ]]; then exit 1; fi
