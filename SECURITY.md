@@ -8,4 +8,4 @@ Pull-request contents and scanner records cross separate trust boundaries. Pull-
 
 Residual risks include compromised scanner images, mutable image tags, scanner coverage gaps, stale advisory databases, and users deploying an image manually outside the CI gate.
 
-The multi-stage container build installs Python packages in a builder and copies only the application and its runtime dependencies into a distroless Python image. The final image omits the builder shell and package manager.
+The multi-stage container build installs Python packages in a Chainguard builder and copies only the application and its runtime dependencies into a minimal Wolfi Python image. Both base images are pinned by digest. The final image omits the builder shell and package manager.
