@@ -1,0 +1,53 @@
+name: Security validation
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Run unit and API tests
+        run: |
+          python -m pip install -r requirements.txt httpx==0.28.1
+          python -m unittest discover -s tests -v
+      - name: Build candidate and prepare artifacts
+        run: |
+          mkdir -p reports
+          docker build --tag securepipeline:candidate .
+      - name: Collect scanner reports
+        run: bash scan.sh
+      - name: Enforce policy
+        if: ${{ !cancelled() }}
+        run: python gate.py
+      - name: Upload consolidated results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-results
+          path: |
+            reports/summary.json
+            reports/security.html
+            reports/sbom.cdx.json
+          if-no-files-found: warn
+      - name: Verify the deployment after the gate passes
+        if: github.event_name != 'pull_request'
+        run: |
+          kind create cluster --wait 120s
+          kind load docker-image securepipeline:candidate
+          kubectl apply -f k8s/local.yaml
+          kubectl -n securepipeline rollout status deployment/dashboard --timeout=90s
+          kubectl -n securepipeline port-forward service/dashboard 8080:8000 > /tmp/securepipeline-port.log 2>&1 &
+          curl --retry 8 --retry-connrefused --fail http://127.0.0.1:8080/healthz
+

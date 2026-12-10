@@ -1,0 +1,9 @@
+rules:
+  - id: securepipeline-disabled-tls-verification
+    languages: [python]
+    message: Preserve TLS certificate verification.
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: requests.get(..., verify=False, ...)
+          - pattern: requests.post(..., verify=False, ...)
